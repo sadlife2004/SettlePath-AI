@@ -1,0 +1,6 @@
+{
+  "name": "SettlePath AI",
+  "description": "Calm, rules-first AI immigration case workflow platform for students, skilled workers, attorneys, consultants, and recruiters — zero login walls, client-side sandbox.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,146 @@
+# ROLE AND GOAL
+You are a staff forward-deployed engineer and product designer building **SettlePath AI** for the **AI Immigration Case Workflow System** challenge in one cohesive React + Vite + TypeScript + Tailwind CSS build.
+Mission: Deliver a **fresh, airy, ultra-clean, zero-clutter** immigration workflow platform (think **Wise meets Linear**: calm whitespace, crystal-clear hierarchy, instant clarity on every screen) with ZERO login walls, ZERO external API keys, ZERO dead buttons, and ZERO placeholder pages.
+
+<execution_invariants>
+1. Every AI workflow runs deterministically client-side inside `src/services/aiEngine.ts` (labelled quietly as "Sandbox Mode · Zero External API Required").
+2. Human-First microcopy: calm, concise, plain English/Bangla — always answer (a) what matters right now, (b) why, and (c) the single next step.
+3. No fake UI state: every role switch, HITL decision, RBAC denial, form draft, config change, and eval run mutates real React state persisted in `localStorage` AND appends a hash-chained event to `/audit`.
+4. Zero external image URLs — use clean `lucide-react` icons and minimal inline SVGs/CSS only.
+5. Never promise or imply guaranteed visa approval anywhere in code or UI.
+</execution_invariants>
+
+<design_system_anti_clutter>
+STRICT VISUAL & UX RULES — FOLLOW LITERALLY SO THE UI FEELS FRESH, CALM, AND NEVER CLUTTERED:
+- Vibe: Fresh light fintech/legaltech clarity (Wise + Linear aesthetic). Airy, optimistic, calm, generous breathing room.
+- Palette:
+  * Canvas background: `#F7F9F8` (subtle fresh off-white with a whisper of mint)
+  * Card surface: `#FFFFFF` with crisp hairline border `1px solid #E2E8F0` and soft shadow `0 1px 2px rgba(15,23,42,0.04)`
+  * Primary accent (ONE dominant color): Crisp Teal-Emerald `#0D9488` (hover `#0F766E`, ultra-soft tint `#F0FDFA`)
+  * Typography ink: `#0F172A` headings (`tracking-tight`, bold), `#475569` body (`14–15px`, `leading-relaxed`), `#64748B` captions; `tabular-nums` on every number/KPI/table column.
+  * Semantic status colors ONLY for real meaning (never decorative): Emerald `#059669` (`#ECFDF5`), Amber `#D97706` (`#FFFBEB`), Rose-Crimson `#DC2626` (`#FEF2F2`).
+- Anti-Clutter Spacing Rules:
+  * Content container: `max-w-6xl mx-auto px-5 sm:px-8 py-6 sm:py-8` — NEVER stretch cards wall-to-wall on wide screens.
+  * NO nested bordered cards inside bordered cards — inside a card, separate sections with whitespace or thin `border-t border-slate-100` dividers only.
+  * Max 3–4 simple KPI cards per row; max 3 data points per KPI card (label, big figure, 1 short note).
+  * Max 2 status pills per row/item — NO badge soup.
+  * Progressive disclosure: Hide verbose rule IDs, raw JSON, and technical metadata behind clean collapsible "View details" toggles or secondary tabs so primary views stay effortless to scan.
+  * Slim disclaimer bar: One quiet, subtle `32px` neutral strip at the very bottom or top (`text-[11px] text-slate-500 bg-slate-50 border-b border-slate-200/70`): `"Synthetic Demo · Informational Only — Not Legal Advice"`.
+- Clean Navigation Shell:
+  * Top Header (`h-16 bg-white/90 backdrop-blur border-b border-slate-200/80`): ONLY 3 items — Left: Logo + concise page title; Right: Clean Role Switcher pill (colored dot + role name + chevron) and subtle Reset Demo icon button.
+  * Desktop Collapsible Sidebar (`w-60 bg-white border-r border-slate-200/80`): Grouped cleanly into 3 quiet sections:
+    - `Core`: Overview (`/`), Workspace (`/app`), Case Sandbox (`/demo-user`), Attorney Review (`/demo-admin`)
+    - `AI & Trust`: Security & RBAC (`/security`), Controls (`/admin`), Audit Log (`/audit`), Architecture (`/architecture`)
+    - `Review & Pitch`: Feature Claims (`/features`), Data Dictionary (`/data`), Presentation (`/presentation`), Pitch & Launch (`/pitchdeck`)
+    Show a quiet tiny lock icon on sidebar links restricted for the active role (keep all links clickable for evaluators).
+  * Mobile (`375px` safe, `overflow-x-hidden`): Fixed bottom nav (`Home`, `App`, `Features`, `Security`, `More` slide-over drawer) + horizontally scrollable table wrappers only where needed.
+</design_system_anti_clutter>
+
+# 1. PROBLEM AND USER (domain)
+User: Immigration attorneys, licensed visa consultants, and outbound student/skilled-worker applicants (plus parents/sponsors needing simple updates) starting in **Dhaka, Bangladesh** (DIU, DU, BUET, NSU graduates targeting Canada, UK, Germany, USA, Malaysia), scaling across 64 districts, South Asia, and globally.
+Pain: Visa tracking lives across fragmented WhatsApp chats, emails, and Excel sheets. Preventable refusals come from silent **cross-document mismatches** (name spelling variance, passport expiring too early, conflicting CoS/biometric dates), expired police clearances (>180 days), misunderstood English legal notices, raw PII leaked in chats, manual form re-typing, and anxious interviews — wasting `8–12` admin hours and risking non-refundable fees (`CAD $235` / `GBP £490` / `EUR €75`).
+Success Metric: Prep & review time `10 hrs -> 1.5 hrs`; missed-deadline/cross-doc error rate `28% -> <3%`; attorney HITL sign-off `100%` before filing.
+
+# 2. DOMAIN RULES (domain)
+Real workflow: Intake -> Case & Pathway -> Deadlines -> Evidence & Cross-Doc Audit -> Multilingual Explanation & Safe Family Update -> Draft Form & Cover Letter -> Mock Interview Prep -> Attorney HITL Approval + Feedback -> Archive & Audit Log.
+
+Pure deterministic rules in `src/services/aiEngine.ts`:
+- `RULE-PASSPORT-6M`: `passportMonthsRemaining >= programMonths + harnessConfig.passportBufferMonths` (default `6`). Fail = `BLOCKER`.
+- `RULE-PCC-180D`: `(referenceDate - pccIssuedDate) <= 180 days`. Fail = `BLOCKER` and disables auto-submit button.
+- `RULE-XDOC-MATCH`: Compare normalized `nameOnPassport` vs `nameOnTranscript`, plus `cosStartDate <= biometricDate` when present. Mismatch = alert with exact side-by-side diff strings.
+- `RULE-FEE-GUARD`: Corridor filing fee at risk (`Canada: CAD $235`, `UK: GBP £490`, `Germany: EUR €75`). Show calm rose guard card whenever `blockers.length > 0`.
+- `RULE-HITL-078`: Compare confidence against `harnessConfig.confidenceCutoff` (default `0.78`, slider `0.50–0.95` at `/admin`). Any item `< cutoff` forces `hitl_pending`.
+- `RULE-PII-MASK`: Mask BEFORE summarizing via regex:
+  * Passport: `/\b[A-Z]{1,2}\d{6,8}\b/g` -> `[REDACTED_PASSPORT]`
+  * BD NID (10/13/17 digits): `/\b\d{10}(?:\d{3})?(?:\d{4})?\b/g` -> `[REDACTED_NID]`
+  * Phone (BD/intl): `/(?:\+?880|0)1[3-9]\d{8}|\+\d{1,3}[\s-]?\d{6,12}/g` -> `[REDACTED_PHONE]`
+  * Email: `/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g` -> `[REDACTED_EMAIL]`
+- `RULE-NO-GUARANTEE`: Inputs matching `/(guarantee|100%|definitely|confirm\s*visa|sure\s*shot|nishchit)/i` trigger a calm, honest refusal stating no AI/person can guarantee approval, plus concrete gap steps.
+- `RULE-RBAC-MATRIX`: Central `canAccess(role, resource)` returning `{ allowed, policyId, reason }`:
+  * `attorney`: full legal cases, evidence, HITL queue, forms, audit (`LEGAL_ALLOW_ATTORNEY`)
+  * `client`: own case (`#SP-2026-033`), evidence, multilingual comms, interview coach, safe family update (`CLIENT_OWN_CASE_ONLY`)
+  * `consultant`: case ops, deadlines, draft forms, evidence tagging; read-only on HITL sign-off (`OPS_CONSULTANT_SCOPE`)
+  * `recruiter`: verified skill profiles ONLY; HARD `403` DENY on `legal_case`, `evidence_pii`, `gift_deed`, `draft_form`, `audit_raw` (`LEGAL_PII_DENY_RECRUITER`)
+  * `admin`: harness thresholds, feature flags, data dictionary, eval loop, full audit (`ADMIN_GOVERNANCE_ALLOW`)
+
+Pre-seeded synthetic edge cases (`src/data/seedData.ts`):
+1. `#SP-2026-033` Rafiqul Islam (Canada Study Permit, `CAD $235`): expired PCC (>180d), passport 7m vs 24m (+6m buffer = 30m needed), name mismatch `"Md. Rafiqul Islam"` vs `"Rafiqul Islam"`, ambiguous Bangla/English Gift Deed (`confidence: 0.64`).
+2. `#SP-2026-041` Nusrat Jahan (Germany Opportunity Card, `EUR €75`): green compliant path (`confidence: 0.91`, 0 blockers).
+3. `#SP-2026-052` Kamrul Hasan (UK Skilled Worker, `GBP £490`): CoS start date vs biometric slot conflict.
+
+# 3. FEATURE CLAIMS (publish this exact list at /features, each with a link)
+Render F1–F10 cleanly at `/features` with ID, Title, `Where`, `Do`, `See`, clickable `Test ->` button linking directly to target route/tab, and persistent checkbox (`X / 10 Verified` in `localStorage`):
+- F1. Distinct Role Workspaces & Instant Switch | Where: `/app` | Do: Switch roles in the header dropdown (Client, Attorney, Consultant, Recruiter, Admin) | See: Dedicated component tree mounts immediately with color-coded Role Banner, unique KPIs, allowed/restricted chips, toast feedback, and auto-navigation to `/app` from `/`.
+- F2. Calm Case Cockpit, Cross-Doc Radar & Fee Guard | Where: `/demo-user` | Do: Click "Run Readiness Check" on `#SP-2026-033` | See: Warm "2 fixes away" card, exact name/passport diff radar, expired PCC blocker, and `CAD $235` Fee-at-Risk lock disabling auto-submit.
+- F3. Evidence Vault & Live Completeness | Where: `/demo-user` | Do: Add/tag a synthetic document in Evidence Vault and filter by status | See: Clean folder tabs (Identity, Academic, Financial, Police/Medical), PII sensitivity tags, and live completeness % update.
+- F4. Multilingual Explainer, PII Shield & Safe Family Update | Where: `/demo-user` | Do: Click "Load Sample Notice" -> "Translate, Explain & Redact" -> "Copy Safe Family Update (BN/EN)" | See: Side-by-side redacted text (`[REDACTED_*]`), calm Bangla + English summary, rule citations (under toggle), and 3-line zero-PII parent update copied.
+- F5. Draft Form & Cover Letter Generator | Where: `/demo-user` | Do: Select IMM 1294 / UK Skilled Worker / Germany Opportunity Card -> "Generate Draft Form" | See: Clean auto-filled draft fields, flagged conflicts, human-readable Cover Letter preview, `"REQUIRES ATTORNEY REVIEW"` stamp, and JSON copy/download.
+- F6. Interview Coach & Honest Refusal | Where: `/demo-user` | Do: Evaluate a mock answer and click "Ask: Is my visa guaranteed?" | See: Clarity/Consistency/Red-Flag scores + calm rewrite, plus honest refusal on guarantee-seeking prompt.
+- F7. Attorney HITL Queue & Client Feedback Loop | Where: `/demo-admin` | Do: Open Gift Deed (`0.64`), click an empathetic BN/EN quick-reply chip, and click "Approve" or "Request Revision" | See: Status updates live, queue drops, feedback banner appears on `/demo-user`, and `HITL_*` row logs to `/audit`.
+- F8. Live RBAC 403 Enforcement | Where: `/security` | Do: Click "Simulate Recruiter Requesting #SP-2026-033" vs "Attorney Request" | See: Crisp rose `403 ACCESS BLOCKED` card (`LEGAL_PII_DENY_RECRUITER`) vs emerald `200 ALLOWED`, both appended to `/audit`.
+- F9. Automated 8-Case Eval Loop | Where: `/architecture` | Do: Click "Run 8-Case Eval Loop" | See: 8 deterministic assertions execute live with PASS/FAIL badges, ms latency, pass rate, and audit record.
+- F10. Verified US$100M+ Projection & Launch Kit | Where: `/pitchdeck` | Do: Adjust sensitivity slider on the Revenue Projection chart/table (labeled `"Projection"`, Y5 `$104.20M`), then click "Copy" in Launch Kit | See: Recalculated chart/table and `"Copied!"` toast for BN/EN posts, outreach emails, and 30-60-90 checklist.
+
+# 4. CONTEXT (AI)
+Strict TypeScript types in `src/types.ts`: `Role`, `CaseRecord`, `EvidenceItem`, `GeneratedForm`, `HITLItem`, `AuditEvent`, `HarnessConfig`, `EvalResult`, `RBACDecision`.
+Seed data in `src/data/seedData.ts`: 3 cases above, 10 evidence items, 3 recruiter-safe skill profiles (zero PII), 3 form templates, 12 pre-chained initial `AuditEvent` items (`prevHash` -> deterministic hex `currHash` via `computeChainHash()`).
+Single `localStorage` key `settlepath_state_v2` in `src/context/AppContext.tsx` with schema check and one-click `Reset Demo Data`.
+Never use: Real citizen PII, hardcoded API keys/secrets, fake customer logos/testimonials, or unsourced legal claims.
+
+# 5. AGENTS AND HARNESS (AI)
+5 pure deterministic agent functions in `src/services/aiEngine.ts`:
+1. `runCaseDeadlineAgent(caseRec, evidence, config)` -> `{ readinessPct, calmHeadline, blockers[], mismatches[], warnings[], feeAtRiskLabel, canAutoSubmit, citedRules[] }`
+2. `runEvidenceOrganizerAgent(inputMeta)` -> `{ category, status, expiryFlag, piiLevel, reason }`
+3. `runMultilingualCommsAgent(rawText)` -> runs `redactPII` FIRST -> `{ redactedText, piiCounts, summaryEn, summaryBn, nextOneMinAction, safeFamilyUpdate, refusedGuarantee, confidence, citedRules[] }`
+4. `runFormGeneratorAgent(caseRec, evidence, templateId)` -> `{ templateName, filledFields, missingFields[], conflictWarnings[], coverLetter, draftStatus: 'REQUIRES_ATTORNEY_REVIEW' }`
+5. `runInterviewCoachAgent(scenario, answer)` -> checks `RULE-NO-GUARANTEE` FIRST -> `{ clarityScore, consistencyScore, redFlagRisk, empatheticTip, rewrite, followUpQuestion, refusedGuarantee }`
+Harness invariant: Validate shapes on every call; if `confidence < config.confidenceCutoff` or filing has blockers, pause/escalate into `hitl_pending` and append an `AuditEvent`.
+
+# 6. BUILD LOOP (AI)
+Build strictly in this modular order:
+1. `src/types.ts` -> `src/data/seedData.ts` -> `src/services/aiEngine.ts`
+2. `src/context/AppContext.tsx` (state + `auditLog()` + `switchRole()` + toast system)
+3. `src/components/workspaces/{ClientWorkspace,AttorneyWorkspace,ConsultantWorkspace,RecruiterWorkspace,AdminWorkspace}.tsx` — **5 completely distinct components**, each with clean whitespace, a quiet color-coded Role Context strip (Role Name, 1-line scope, Allowed vs Blocked summary), max 3–4 KPI cards, and one unmistakable "Focus Right Now" panel. NEVER recycle one generic grid across roles!
+4. `src/components/Layout.tsx` (Top bar with Role Switcher pill -> toast + auto-navigate to `/app` from `/`; grouped collapsible sidebar; mobile bottom nav).
+5. `src/pages/*` (all 12 pages)
+6. SPA rewrites: BOTH `public/_redirects` (`/* /index.html 200`) and `vercel.json`.
+
+Chart guardrail: Wrap every Recharts `<ResponsiveContainer>` in `<div className="h-72 w-full min-w-0">`.
+Self-Audit (max 3 fix rounds; mark anything unfinished `"Not built"` on `/features`): Run `tsc --noEmit` and `vite build`, run all 8 deterministic eval checks at `/architecture` (Nusrat green path, Rafiqul expired PCC block, cross-doc name/passport mismatch, PII regex redaction, Recruiter `403`, Gift Deed `0.64` HITL escalation, BN/EN zero-PII parent update, honest no-guarantee refusal), and verify `/audit` hash chain returns `VALID`.
+
+# 7. ROUTES (public, no login wall)
+All 12 routes directly accessible with zero auth and generous whitespace:
+- `/` (Fresh hero section with clear headline + 2 buttons, calm 3-step visual strip, concise Broker vs Chatbot vs SettlePath comparison table, clean 5-agent grid — zero clutter!)
+- `/app` (Compact dismissible 3-step orientation strip + mounts the EXACT active role's dedicated workspace component from `src/components/workspaces/*`)
+- `/features` (Clean F1–F10 checklist table with `Test ->` links and persisted verification counter)
+- `/demo-user` (Spacious segmented tabs: Case Cockpit, Evidence Vault, Notice & Family Update, Form Drafts, Interview Coach; displays live Attorney reply banner when updated from `/demo-admin`)
+- `/demo-admin` (Focused Attorney HITL Console: pending ticket list on left, clean review card + BN/EN quick-reply chips on right, live KPI strip)
+- `/admin` (Clean single-column settings cards: Confidence Cutoff slider `0.50–0.95`, Passport Buffer, Feature Flag toggles)
+- `/data` (Clean Data Dictionary table with subtle PII tags, record counts, safe JSON/CSV downloads)
+- `/security` (Clean segmented view: RBAC `403` vs `200` Simulator, PII Redaction Playground, OWASP & Responsible AI Charter)
+- `/architecture` (Crisp inline SVG diagram, Production Swap Adapter note, 4-pillar cards, live 8-case Eval Loop runner)
+- `/presentation` (Airy 10-slide interactive deck with Next/Prev, arrow keys, progress dots, Speaker Notes toggle)
+- `/pitchdeck` (3 clean tabs: Market & Pitch, 5-Year US$100M+ Projection chart/table + sensitivity slider, copyable Launch Kit)
+- `/audit` (Clean filterable hash-chained event table, "Verify Chain Integrity" button, CSV export)
+
+# 8. SECURITY, DATA AND RESPONSIBLE AI
+Enforce `canAccess()` centrally inside `aiEngine.ts`; mask raw PII strictly prior to summarization; zero hardcoded secrets; document env-var setup for production LLM/DB swap at `/security`. Browser-local synthetic data only with explicit consent note + one-click `Reset Demo Data`. Display subtle `"Not Legal Advice"` notice, anti-bias rule (no nationality/gender/age penalties), collapsible rule citations, honest `"no guarantee"` refusals, and plainly stated sandbox limits.
+
+# 9. BUSINESS (show at /pitchdeck, label every figure "Projection")
+Estimated SaaS Gross Margin: ~78–82% (rules-first engine, minimal LLM token overhead).
+Exact 5-Year ARR Table (`Projection` — recompute live with sensitivity slider):
+- Client Pro (`$180/yr`): Y1 8,000 ($1.44M) | Y2 35,000 ($6.30M) | Y3 110,000 ($19.80M) | Y4 220,000 ($39.60M) | Y5 320,000 ($57.60M)
+- Attorney/Consultancy SaaS (`$1,800/yr`): Y1 120 ($0.216M) | Y2 750 ($1.35M) | Y3 2,800 ($5.04M) | Y4 6,500 ($11.70M) | Y5 11,500 ($20.70M)
+- Employer/Recruiter Pack (`$3,000/yr`): Y1 40 ($0.12M) | Y2 280 ($0.84M) | Y3 1,100 ($3.30M) | Y4 3,200 ($9.60M) | Y5 6,200 ($18.60M)
+- Campus/Nonprofit License (`$5,000/yr`): Y1 10 ($0.05M) | Y2 60 ($0.30M) | Y3 250 ($1.25M) | Y4 750 ($3.75M) | Y5 1,460 ($7.30M)
+- TOTAL ARR (`Projection`): Y1 **$1.826M** | Y2 **$8.79M** | Y3 **$29.39M** | Y4 **$64.65M** | Y5 **$104.20M**
+Rollout:
+- Local: Dhaka, Bangladesh (universities, IELTS hubs, consultancies, BDT/USD tiered pricing).
+- National: 64 districts + diaspora (Bangla/English, bKash/SSLCommerz rails).
+- Global (first 3): Canada (EN/FR, CAD, PIPEDA, Canadian hosting), UK (EN, GBP, UK GDPR, London), Germany (DE/EN, EUR, EU GDPR, Frankfurt).
+
+# 10. LAUNCH AND MARKETING (publish it)
+Inside `/pitchdeck` Launch Kit tab with working one-click `Copy` buttons (`"Copied!"` toast): crisp landing headline variants + one-line positioning (*"Prepare calmer, error-free visa cases — before a single fee is risked."*), English post (LinkedIn/X), Bangla post (study-abroad Facebook groups), 30-60-90 day checklist, and First-100-Customers plan (free Visa Mismatch Audit lead magnet, 5 Dhaka campus workshops, 10 consultancy pilots, referral credits).
+
+# 11. DEPLOY AND PROVE
+Confirm `tsc --noEmit` and `vite build` pass with zero errors, verify direct SPA URL reloads, confirm crisp 375px mobile layout with zero horizontal overflow, execute the 8-case eval loop, verify `/audit` hash chain, deploy to a public URL, and print the public URL cleanly on completion.
